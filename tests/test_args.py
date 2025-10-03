@@ -54,7 +54,7 @@ def test_load_invalid_choice_prompt(mock_get_available_prompts, capsys):
         captured = capsys.readouterr()
         # Check that argparse's error message for invalid choice is in stderr
         assert "invalid choice: 'non_existent_prompt'" in captured.err
-        assert "(choose from 'default', 'rigorous')" in captured.err
+        assert "(choose from default, rigorous)" in captured.err
         mock_get_available_prompts.assert_called_once()
 
 @mock.patch('src.llm_benchmarks.utils.args.load_prompt')
@@ -86,3 +86,25 @@ def test_load_prompt_file_not_found_after_parse(mock_get_available_prompts, mock
         # get_available_prompts is called once for choices, and again inside the error handler if load_prompt fails.
         assert mock_get_available_prompts.call_count == 2
         mock_load_prompt.assert_called_once_with(SELECTED_PROMPT)
+
+@mock.patch('src.llm_benchmarks.utils.args.load_prompt')
+@mock.patch('src.llm_benchmarks.utils.args.get_available_prompts')
+def test_shuffle_flag_default_false(mock_get_available_prompts, mock_load_prompt):
+    """Tests that the shuffle flag defaults to False when not provided."""
+    mock_get_available_prompts.return_value = ['default', 'rigorous']
+    mock_load_prompt.return_value = DEFAULT_PROMPT_CONTENT
+    
+    with mock.patch('sys.argv', ['script_name']):
+        args = parse_arguments()
+        assert args.shuffle == False
+        
+@mock.patch('src.llm_benchmarks.utils.args.load_prompt')
+@mock.patch('src.llm_benchmarks.utils.args.get_available_prompts')
+def test_shuffle_flag_set_true(mock_get_available_prompts, mock_load_prompt):
+    """Tests that the shuffle flag is set to True when provided."""
+    mock_get_available_prompts.return_value = ['default', 'rigorous']
+    mock_load_prompt.return_value = DEFAULT_PROMPT_CONTENT
+    
+    with mock.patch('sys.argv', ['script_name', '--shuffle']):
+        args = parse_arguments()
+        assert args.shuffle == True

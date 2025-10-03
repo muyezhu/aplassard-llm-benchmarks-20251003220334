@@ -1,8 +1,8 @@
 import logging
 import re
 import json
-from llm_benchmarks.model.model import OpenRouterPrompt
-from llm_benchmarks.cache.cache import CacheManager
+from ..model.model import OpenRouterPrompt
+from ..cache.cache import CacheManager
 from openai.types.chat.chat_completion import ChatCompletion
 
 logger = logging.getLogger(__name__)

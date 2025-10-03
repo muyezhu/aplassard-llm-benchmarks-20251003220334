@@ -3,7 +3,7 @@
 import pytest
 from unittest.mock import MagicMock
 
-from llm_benchmarks.data import GSM8KDataset
+from src.llm_benchmarks.data import GSM8KDataset
 
 # --- Unit Tests (Fast, No Network Needed) ---
 
@@ -47,7 +47,7 @@ def mock_load_dataset(mocker):
     # The path to patch is crucial: it's where the function is *looked up*.
     # Since your GSM8KDataset class is in `llm_benchmarks.data`, that's the path we use.
     return mocker.patch(
-        "llm_benchmarks.data.gsm8k.load_dataset", return_value=mock_dataset_obj
+        "src.llm_benchmarks.data.gsm8k.load_dataset", return_value=mock_dataset_obj
     )
 
 

@@ -59,6 +59,12 @@ def parse_arguments():
         help="Disable caching of results.",
         dest="no_cache", # Ensure 'dest' is specified if you want to access it as args.no_cache
     )
+    parser.add_argument(
+        "--shuffle",
+        action="store_true",
+        help="Randomly shuffle the data before processing examples.",
+        dest="shuffle",
+    )
     args = parser.parse_args()
 
     try:

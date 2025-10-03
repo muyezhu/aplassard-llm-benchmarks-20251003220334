@@ -1,5 +1,6 @@
 import logging
 import os
+import random
 import uuid # For run_id
 from dotenv import load_dotenv
 from tqdm import tqdm
@@ -8,7 +9,7 @@ from .data import GSM8KDataset
 from .solvers import GSM8KSolver
 from .utils.args import parse_arguments
 from .utils.logging import setup_logging
-from llm_benchmarks.cache.cache import CacheManager # For caching
+from .cache.cache import CacheManager # For caching
 
 # Load environment variables from .env file
 load_dotenv()
@@ -30,8 +31,19 @@ def run_benchmarks(args, logger, dataset, solver: GSM8KSolver): # Added type hin
              logger.info("\nNo examples were processed that had extractable ground truth answers.")
         return
 
+    # Create indices for the examples to run
+    indices = list(range(len(dataset)))
+    
+    # Shuffle indices if the shuffle flag is set
+    if args.shuffle:
+        random.shuffle(indices)
+        logger.info(f"Data has been shuffled randomly.")
+    
+    # Select only the first num_to_run indices
+    indices_to_run = indices[:num_to_run]
+
     logger.info(f"Running benchmark on {num_to_run} examples...")
-    for i in tqdm(range(num_to_run), desc="Benchmarking Progress"):
+    for idx, i in enumerate(tqdm(indices_to_run, desc="Benchmarking Progress")):
         example = dataset[i]
         question = example["question"]
         true_answer_full = example["answer"]
@@ -40,7 +52,7 @@ def run_benchmarks(args, logger, dataset, solver: GSM8KSolver): # Added type hin
 
         if result.extracted_true_answer is None:
             logger.warning(
-                f"Could not extract ground truth answer for example {i+1} (Q: {result.question[:50]}...). Skipping."
+                f"Could not extract ground truth answer for example {idx+1} (dataset index {i}, Q: {result.question[:50]}...). Skipping."
             )
             logger.debug(f"  Skipped Question: {result.question}")
             logger.debug(f"  Full Ground Truth for Skipped: {result.true_answer_full}")
