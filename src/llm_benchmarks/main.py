@@ -1,27 +1,16 @@
 import argparse
 import os
-import re
 from dotenv import load_dotenv
 
 from .data import GSM8KDataset  # Adjusted import
-from .solvers import GSM8KSolver  # Adjusted import
+from .solvers import GSM8KSolver
 
 # Load environment variables from .env file
 load_dotenv()
 
-# Regex to extract the final numerical answer from GSM8K ground truth
-GSM8K_ANSWER_REGEX = r"#### (\d+\.?\d*)"
-
 DEFAULT_PROMPT_TEMPLATE = """Question: {content}
 
 Please provide a step-by-step solution and end your response with the phrase 'The final answer is X' where X is the numerical answer."""
-
-
-def extract_gsm8k_answer(answer_str: str) -> str | None:
-    match = re.search(GSM8K_ANSWER_REGEX, answer_str)
-    if match:
-        return match.group(1)
-    return None
 
 
 def main():
@@ -105,37 +94,21 @@ def main():
         question = example["question"]
         true_answer_full = example["answer"]
 
-        true_answer_extracted = extract_gsm8k_answer(true_answer_full)
+        result = solver.solve(
+            question,
+            true_answer_full,
+            verbose=args.verbose,
+            example_number=total_examples + 1,
+            total_examples=num_to_run,
+        )
 
-        if true_answer_extracted is None:
-            print(
-                f"Warning: Could not extract ground truth answer for example {i+1}. Skipping."
-            )
-            if args.verbose:
-                print(f"  Question: {question}")
-                print(f"  Full Ground Truth: {true_answer_full}")
+        if result is None:
             continue
 
         total_examples += 1
 
-        if args.verbose:
-            print(f"\n--- Example {total_examples}/{num_to_run} ---")
-            print(f"Question: {question}")
-            print(f"Ground Truth Answer (Full): {true_answer_full}")
-            print(f"Ground Truth Answer (Extracted): {true_answer_extracted}")
-
-        model_answer = solver.solve(question)
-
-        if args.verbose:
-            print(f"Model's Predicted Answer (Extracted): {model_answer}")
-
-        if model_answer == true_answer_extracted:
+        if result.is_correct:
             correct_answers += 1
-            if args.verbose:
-                print("Result: CORRECT")
-        else:
-            if args.verbose:
-                print("Result: INCORRECT")
 
         # Optional: Print progress periodically if not verbose
         if not args.verbose and (i + 1) % 10 == 0:

@@ -1,6 +1,7 @@
 import pytest
 from unittest.mock import MagicMock
-from llm_benchmarks.solvers import GSM8KSolver
+
+from llm_benchmarks.solvers import GSM8KSolver, GSM8KResult
 from llm_benchmarks.solvers.gsm8k_solver import OpenRouterPrompt
 
 # Prompt template to be used in tests
@@ -60,65 +61,81 @@ def test_gsm8k_solver_init(mock_open_router_prompt):
 def test_solve_extracts_answer_correctly(mock_open_router_prompt):
     # Test if the solve method extracts the answer correctly using the primary regex
     question = "What is 2 + 2?"
+    ground_truth = "The total is four. #### 4"
     mock_response_content = "The final answer is 4"
     mock_open_router_prompt.execute_prompt.return_value = mock_response_content
 
     solver = GSM8KSolver(model_name="test/model", prompt_template=PROMPT_TEMPLATE)
-    answer = solver.solve(question)
+    result = solver.solve(question, ground_truth)
 
-    assert answer == "4"
+    assert isinstance(result, GSM8KResult)
+    assert result is not None
+    assert result.model_answer == "4"
+    assert result.ground_truth_answer == "4"
+    assert result.model_response == mock_response_content
+    assert result.is_correct
     mock_open_router_prompt.execute_prompt.assert_called_once_with(content=question)
 
 
 def test_solve_extracts_answer_with_decimal_correctly(mock_open_router_prompt):
     # Test if the solve method extracts decimal answers correctly
     question = "What is 5 / 2?"
+    ground_truth = "Half of five is two point five. #### 2.5"
     mock_response_content = "The final answer is 2.5"
     mock_open_router_prompt.execute_prompt.return_value = mock_response_content
 
     solver = GSM8KSolver(model_name="test/model", prompt_template=PROMPT_TEMPLATE)
-    answer = solver.solve(question)
+    result = solver.solve(question, ground_truth)
 
-    assert answer == "2.5"
+    assert result is not None
+    assert result.model_answer == "2.5"
+    assert result.is_correct
 
 
-def test_solve_fallback_regex_extracts_answer(mock_open_router_prompt):
-    # Test if the fallback regex extracts an answer if the primary one fails
+def test_solve_extracts_answer_even_with_additional_text(mock_open_router_prompt):
+    # Test if the regex extracts an answer even when extra text surrounds it
     question = "What is 3 * 3?"
-    # Response that doesn't match "The final answer is X"
-    mock_response_content = "The final answer is 9"
+    ground_truth = "Nine is the product. #### 9"
+    mock_response_content = "After some reasoning, The final answer is 9 indeed."
     mock_open_router_prompt.execute_prompt.return_value = mock_response_content
 
     solver = GSM8KSolver(model_name="test/model", prompt_template=PROMPT_TEMPLATE)
-    answer = solver.solve(question)
+    result = solver.solve(question, ground_truth)
 
-    assert answer == "9"  # Fallback should find the number 9
+    assert result is not None
+    assert result.model_answer == "9"
+    assert result.is_correct
 
 
-def test_solve_returns_none_if_no_answer_found(mock_open_router_prompt):
-    # Test if solve returns None when no number is found in the response
+def test_solve_handles_missing_model_answer(mock_open_router_prompt):
+    # Test if solve returns a result with None when no number is found in the response
     question = "What is the capital of Mars?"
+    ground_truth = "Mars has no capital city. #### 0"
     mock_response_content = "There is no capital of Mars."
     mock_open_router_prompt.execute_prompt.return_value = mock_response_content
 
     solver = GSM8KSolver(model_name="test/model", prompt_template=PROMPT_TEMPLATE)
-    answer = solver.solve(question)
+    result = solver.solve(question, ground_truth)
 
-    assert answer is None
+    assert result is not None
+    assert result.model_answer is None
+    assert not result.is_correct
 
 
-def test_call_method_works(mocker):
+def test_call_method_works(mocker, mock_open_router_prompt):
     # Test if the __call__ method delegates to solve
     solver = GSM8KSolver(model_name="test/model", prompt_template=PROMPT_TEMPLATE)
 
     # Mock the solve method on the instance
-    mocker.patch.object(solver, "solve", return_value="mocked_answer")
+    mocked_result = MagicMock(spec=GSM8KResult)
+    mocker.patch.object(solver, "solve", return_value=mocked_result)
 
     question = "A test question"
-    result = solver(question)  # Use __call__
+    ground_truth = "Example answer #### 1"
+    result = solver(question, ground_truth)  # Use __call__
 
-    assert result == "mocked_answer"
-    solver.solve.assert_called_once_with(question)
+    assert result is mocked_result
+    solver.solve.assert_called_once_with(question, ground_truth)
 
 
 # --- Integration Test with Real Model ---
@@ -145,17 +162,15 @@ Please provide a step-by-step solution and end your response with the phrase 'Th
     question = "Natalia sold clips to 48 of her friends in April, and then she sold half as many clips in May. How many clips did Natalia sell altogether in April and May?"
     # Expected answer: 48 + (48/2) = 48 + 24 = 72
 
-    answer = solver.solve(question)
+    result = solver.solve(question, "Natalia sold 72 clips. #### 72")
 
     print(f"\nIntegration Test - Question: {question}")
-    print(
-        f"Integration Test - Model Response (raw, for debugging): {solver.model.execute_prompt(content=question)}"
-    )
-    print(f"Integration Test - Extracted Answer: {answer}")
+    print(f"Integration Test - Model Response (raw, for debugging): {result.model_response}")
+    print(f"Integration Test - Extracted Answer: {result.model_answer}")
 
-    assert answer is not None, "Answer should not be None for a solvable question."
+    assert result is not None, "Answer should not be None for a solvable question."
     # We expect the answer to be a string, so compare with "72"
-    assert answer == "72", f"Expected '72', but got {answer}"
+    assert result.model_answer == "72", f"Expected '72', but got {result.model_answer}"
 
 
 @pytest.mark.integration
@@ -170,13 +185,11 @@ Please provide a step-by-step solution and end your response with the phrase 'Th
     question = "Betty has 2 apples. She gives 1 to her friend. Then, she buys 3 more apples. How many apples does Betty have now?"
     # Expected: 2 - 1 + 3 = 4
 
-    answer = solver.solve(question)
+    result = solver.solve(question, "Betty has 4 apples. #### 4")
 
     print(f"\nIntegration Test - Question: {question}")
-    print(
-        f"Integration Test - Model Response (raw, for debugging): {solver.model.execute_prompt(content=question)}"
-    )
-    print(f"Integration Test - Extracted Answer: {answer}")
+    print(f"Integration Test - Model Response (raw, for debugging): {result.model_response}")
+    print(f"Integration Test - Extracted Answer: {result.model_answer}")
 
-    assert answer is not None
-    assert answer == "4", f"Expected '4', but got {answer}"
+    assert result is not None
+    assert result.model_answer == "4", f"Expected '4', but got {result.model_answer}"
