@@ -54,7 +54,7 @@ def test_load_invalid_choice_prompt(mock_get_available_prompts, capsys):
         captured = capsys.readouterr()
         # Check that argparse's error message for invalid choice is in stderr
         assert "invalid choice: 'non_existent_prompt'" in captured.err
-        assert "(choose from 'default', 'rigorous')" in captured.err
+        assert "(choose from default, rigorous)" in captured.err
         mock_get_available_prompts.assert_called_once()
 
 @mock.patch('src.llm_benchmarks.utils.args.load_prompt')

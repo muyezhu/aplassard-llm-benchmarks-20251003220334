@@ -42,6 +42,16 @@ class GSM8KDataset:
         """Returns the total number of examples in the loaded split."""
         return len(self.dataset)
 
+    def shuffle(self, seed: int = None):
+        """
+        Shuffles the dataset.
+
+        Args:
+            seed (int, optional): A seed for the random number generator to ensure
+                                  reproducibility. Defaults to None.
+        """
+        self.dataset = self.dataset.shuffle(seed=seed)
+
     def __getitem__(self, idx: int):
         """
         Retrieves an example from the dataset at the specified index.

@@ -90,6 +90,10 @@ def main():
     except Exception as e:
         logger.error(f"Failed to load dataset: {e}")
         return
+    
+    if args.shuffle:
+        logger.info("Shuffling dataset as requested by --shuffle flag...")
+        dataset.shuffle()
 
     solver: GSM8KSolver
 
